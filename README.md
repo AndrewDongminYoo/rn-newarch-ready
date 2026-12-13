@@ -26,9 +26,11 @@ npx rn-newarch-ready                 # audit the current project, human-readable
 npx rn-newarch-ready ./path/to/app   # audit a specific project
 npx rn-newarch-ready --json          # machine-readable report
 npx rn-newarch-ready --offline       # skip the directory lookup (local signals only)
+npx rn-newarch-ready --help          # show usage and examples
 ```
 
-The CLI exits with `0` for `ready`, `1` for any audit finding, and `2` for an invalid target or runtime error.
+The CLI exits with `0` for `ready` or help requests, `1` for audit findings or runtime errors, and `2` for an invalid target or invalid arguments.
+Invalid arguments print usage to stderr.
 
 ## What it checks (v1)
 
