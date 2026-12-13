@@ -2,21 +2,61 @@
 "use strict";
 
 const path = require("path");
+const { parseArgs } = require("util");
 const { audit } = require("./index");
 const { fetchDirectoryIndex } = require("./directory");
 
+const USAGE = `Usage: rn-newarch-ready [project-path] [options]
+
+Options:
+  -h, --help                 Show usage and exit
+  --json                     Print a machine-readable report
+  --offline, --no-directory  Skip the React Native Directory lookup
+
+Examples:
+  rn-newarch-ready ./path/to/app
+  rn-newarch-ready --offline
+  rn-newarch-ready --json`;
+
 async function main(argv) {
-  const args = argv.slice(2);
-  const json = args.includes("--json");
-  const offline = args.includes("--offline") || args.includes("--no-directory");
-  const positional = args.filter((a) => !a.startsWith("-"));
-  const projectDir = path.resolve(positional[0] || process.cwd());
+  let parsed;
+
+  try {
+    parsed = parseArgs({
+      args: argv.slice(2),
+      allowPositionals: true,
+      options: {
+        help: { type: "boolean", short: "h" },
+        json: { type: "boolean" },
+        "no-directory": { type: "boolean" },
+        offline: { type: "boolean" },
+      },
+    });
+
+    if (parsed.positionals.length > 1) {
+      throw new Error("Expected at most one project path.");
+    }
+  } catch (error) {
+    process.stderr.write(`${error.message}\n\n${USAGE}\n`);
+    process.exitCode = 2;
+    return;
+  }
+
+  const { values, positionals } = parsed;
+
+  if (values.help) {
+    process.stdout.write(`${USAGE}\n`);
+    return;
+  }
+
+  const offline = values.offline || values["no-directory"];
+  const projectDir = path.resolve(positionals[0] || process.cwd());
 
   const directory = offline ? null : await fetchDirectoryIndex();
   const report = audit(projectDir, { directory });
   report.directoryUsed = Boolean(directory);
 
-  if (json) {
+  if (values.json) {
     process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
   } else {
     process.stdout.write(`${formatReport(report)}\n`);

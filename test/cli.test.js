@@ -23,13 +23,40 @@ function runCliRaw(args) {
 }
 
 describe("cli", () => {
-  test("--json prints the machine-readable report", () => {
-    const out = runCli([DEPS_APP, "--json", "--offline"]);
-    const report = JSON.parse(out);
+  test.each(["-h", "--help"])("%s prints help before auditing", (help) => {
+    const r = runCliRaw([NON_RN_APP, help, "--offline", "--json"]);
 
-    expect(report.summary.verdict).toBe("incomplete");
-    expect(report.project.rnVersion).toBe("0.76.3");
+    expect(r.status).toBe(0);
+    expect(r.stderr).toBe("");
+    expect(r.stdout).toContain("Usage: rn-newarch-ready");
+    expect(r.stdout).toContain("rn-newarch-ready ./path/to/app");
+    expect(r.stdout).toContain("rn-newarch-ready --offline");
+    expect(r.stdout).toContain("rn-newarch-ready --json");
   });
+
+  test.each([
+    [[BASIC_APP, "--unknown"], /Unknown option.*--unknown/],
+    [[BASIC_APP, DEPS_APP], /Expected at most one project path/],
+  ])("rejects invalid arguments %j with usage on stderr", (args, message) => {
+    const r = runCliRaw([...args, "--offline", "--json"]);
+
+    expect(r.status).toBe(2);
+    expect(r.stdout).toBe("");
+    expect(r.stderr).toMatch(message);
+    expect(r.stderr).toContain("Usage: rn-newarch-ready");
+  });
+
+  test.each(["--offline", "--no-directory"])(
+    "--json %s prints a parseable local report",
+    (offline) => {
+      const out = runCli([DEPS_APP, "--json", offline]);
+      const report = JSON.parse(out);
+
+      expect(report.summary.verdict).toBe("incomplete");
+      expect(report.project.rnVersion).toBe("0.76.3");
+      expect(report.directoryUsed).toBe(false);
+    },
+  );
 
   test("default output is human-readable and names the verdict", () => {
     const out = runCli([DEPS_APP, "--offline"]);
